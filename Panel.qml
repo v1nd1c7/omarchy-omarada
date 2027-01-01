@@ -10,8 +10,8 @@ import "Harada.js" as Harada
 
 Panel {
   id: root
-  moduleName: "v1nd1c7.omarada"
-  ipcTarget: "v1nd1c7.omarada"
+  moduleName: "omarada"
+  ipcTarget: "omarada"
   manageIpc: false
 
   property var anchorItem: null

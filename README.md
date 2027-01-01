@@ -10,7 +10,7 @@ An **Open Window 64** (Harada method) goal-chart widget for the Omarchy shell: o
 - Hover any cell to focus it and read the full text in the detail bar below.
 - Single-click a daily action to check/uncheck it for today; double-click any editable cell to edit inline.
 - Full keyboard navigation (`Arrow` keys / `Tab`, `Enter` to toggle/edit, `Esc` to cancel or close).
-- IPC support for toggling from keybindings or scripts (`omarchy-shell v1nd1c7.omarada toggle`).
+- IPC support for toggling from keybindings or scripts (`omarchy-shell omarada toggle`).
 - Local persistence in `~/.local/state/omarchy/omarada/chart.json` plus automatic Markdown export to `~/.local/state/omarchy/omarada/chart.md`.
 - Follows Omarchy theme colors, fonts, and motion settings live.
 - Live translations: English (`en`), Serbian (`sr`), and Croatian (`hr`).
@@ -31,7 +31,7 @@ Or add without enabling immediately and place it manually:
 
 ```bash
 omarchy plugin add https://github.com/v1nd1c7/omarchy-omarada.git
-omarchy plugin enable v1nd1c7.omarada --section right
+omarchy plugin enable omarada --section right
 ```
 
 ## Usage
@@ -43,21 +43,21 @@ omarchy plugin enable v1nd1c7.omarada --section right
 - **Press `Esc`** to cancel editing or close the panel.
 - **IPC commands:**
   ```bash
-  omarchy-shell v1nd1c7.omarada open
-  omarchy-shell v1nd1c7.omarada close
-  omarchy-shell v1nd1c7.omarada toggle
+  omarchy-shell omarada open
+  omarchy-shell omarada close
+  omarchy-shell omarada toggle
   ```
 
 ## Updating
 
 ```bash
-omarchy plugin update v1nd1c7.omarada
+omarchy plugin update omarada
 ```
 
 ## Removal
 
 ```bash
-omarchy plugin remove v1nd1c7.omarada
+omarchy plugin remove omarada
 ```
 
 Removing the plugin leaves your saved chart data intact in `~/.local/state/omarchy/omarada/`. Delete that directory manually if you also want to remove your saved goals and daily check history:

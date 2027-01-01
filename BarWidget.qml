@@ -5,7 +5,7 @@ import qs.Ui
 
 BarWidget {
   id: root
-  moduleName: "v1nd1c7.omarada"
+  moduleName: "omarada"
 
   readonly property bool opened: panelItem ? panelItem.opened === true : false
   readonly property int todayCount: panelItem ? (panelItem.todayCount || 0) : 0
@@ -49,7 +49,7 @@ BarWidget {
   }
 
   IpcHandler {
-    target: "v1nd1c7.omarada"
+    target: "omarada"
 
     function open(): void { root.open() }
     function close(): void { root.close() }
