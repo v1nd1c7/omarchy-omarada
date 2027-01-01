@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "v1nd1c7.omarada",
+  "name": "Omarada",
+  "version": "1.1.0",
+  "author": "v1nd1c7",
+  "description": "Omarada — Open Window 64 goal chart with daily check-off and cursor hover",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omarada",
+    "description": "Open Window 64 — one goal, eight pillars, sixty-four daily actions",
+    "category": "Productivity",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
