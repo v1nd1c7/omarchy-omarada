@@ -25,5 +25,6 @@
   "cancel": "Otkaži",
   "error.read": "Čitanje chart.json nije uspelo. Čuvanje je pauzirano da se zaštite chart.json i chart.md.",
   "error.parse": "chart.json je oštećen ili prazan. Čuvanje je pauzirano da se zaštite ciljevi i chart.md.",
+  "error.recovery": "chart.json nedostaje, ali chart.md postoji (ili nije mogao da se proveri). Čuvanje je pauzirano da se zaštiti Markdown kopija.",
   "error.save": "Čuvanje izmena u ~/.local/state/omarchy/omarada/ nije uspelo."
 }

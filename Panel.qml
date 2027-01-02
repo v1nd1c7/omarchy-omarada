@@ -30,6 +30,11 @@ Panel {
   property int focusRow: 4
   property int focusCol: 4
   property bool storeReady: false
+  property bool jsonMissing: false
+  property bool markdownChecked: false
+  property bool markdownExists: false
+  property bool hasPendingMarkdown: false
+  property string pendingMarkdown: ""
   property string storeError: ""
   property bool applyingOwnWrite: false
   property bool editing: false
@@ -50,13 +55,16 @@ Panel {
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   function persist() {
-    if (!root.storeReady || root.storeError === "read" || root.storeError === "parse") return
+    if (!root.canEdit) return
     root.storeError = ""
-    applyingOwnWrite = true
     var normalized = Harada.normalizeChart(root.chart)
     root.chart = normalized
+    // Write the primary JSON store first; update the Markdown recovery copy
+    // only inside jsonFile.onSaved after the JSON write succeeds.
+    root.pendingMarkdown = Harada.markdown(normalized, root.day)
+    root.hasPendingMarkdown = true
+    root.applyingOwnWrite = true
     jsonFile.setText(Harada.serialize(normalized))
-    markdownFile.setText(Harada.markdown(normalized, root.day))
   }
 
   function moveFocus(dx, dy) {
@@ -181,6 +189,8 @@ Panel {
         root.applyingOwnWrite = false
         return
       }
+      root.jsonMissing = false
+      root.markdownChecked = true
       var parsed = Harada.parseStoreResult(text())
       if (parsed.ok) {
         root.chart = parsed.chart
@@ -196,18 +206,34 @@ Panel {
     onLoadFailed: function(error) {
       root.applyingOwnWrite = false
       if (error === FileViewError.FileNotFound) {
-        // Start with an empty in-memory chart, but wait for an explicit edit
-        // before writing so a missing chart.json cannot overwrite chart.md.
-        root.chart = Harada.emptyChart()
+        // Before allowing edits on a missing chart.json, check whether the
+        // Markdown recovery copy exists so we never silently overwrite it.
+        root.jsonMissing = true
+        root.markdownChecked = false
+        root.markdownExists = false
+        root.storeReady = false
         root.storeError = ""
-        root.storeReady = true
+        markdownFile.reload()
       } else {
+        root.jsonMissing = false
         root.storeError = "read"
         root.storeReady = false
       }
     }
+    onSaved: {
+      root.jsonMissing = false
+      root.applyingOwnWrite = false
+      if (root.hasPendingMarkdown) {
+        var md = root.pendingMarkdown
+        root.pendingMarkdown = ""
+        root.hasPendingMarkdown = false
+        markdownFile.setText(md)
+      }
+    }
     onSaveFailed: {
       root.applyingOwnWrite = false
+      root.pendingMarkdown = ""
+      root.hasPendingMarkdown = false
       root.storeError = "save"
     }
     onFileChanged: if (!root.applyingOwnWrite) reload()
@@ -219,6 +245,33 @@ Panel {
     watchChanges: false
     atomicWrites: true
     printErrors: false
+    onLoaded: {
+      if (root.jsonMissing && !root.markdownChecked) {
+        root.markdownChecked = true
+        root.markdownExists = true
+        root.storeError = "recovery"
+        root.storeReady = false
+      }
+    }
+    onLoadFailed: function(error) {
+      if (root.jsonMissing && !root.markdownChecked) {
+        root.markdownChecked = true
+        if (error === FileViewError.FileNotFound) {
+          root.markdownExists = false
+          root.chart = Harada.emptyChart()
+          root.storeError = ""
+          root.storeReady = true
+        } else {
+          // Cannot verify chart.md is absent; stay read-only to protect it.
+          root.markdownExists = true
+          root.storeError = "recovery"
+          root.storeReady = false
+        }
+      }
+    }
+    onSaveFailed: {
+      root.storeError = "save"
+    }
   }
 
   KeyboardPanel {
@@ -346,7 +399,9 @@ Panel {
             wrapMode: Text.WordWrap
             text: root.storeError === "parse"
               ? strings.t("error.parse")
-              : (root.storeError === "save" ? strings.t("error.save") : strings.t("error.read"))
+              : (root.storeError === "recovery"
+                ? strings.t("error.recovery")
+                : (root.storeError === "save" ? strings.t("error.save") : strings.t("error.read")))
             color: "#FF8A8A"
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.caption

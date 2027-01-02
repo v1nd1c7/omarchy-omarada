@@ -25,5 +25,6 @@
   "cancel": "Cancel",
   "error.read": "Could not read chart.json. Saving is paused to protect chart.json and chart.md.",
   "error.parse": "chart.json is invalid or empty. Saving is paused to protect saved goals and chart.md.",
+  "error.recovery": "chart.json is missing, but chart.md exists (or could not be checked). Saving is paused to protect your Markdown recovery copy.",
   "error.save": "Could not save changes to ~/.local/state/omarchy/omarada/."
 }
