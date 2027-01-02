@@ -33,8 +33,13 @@ Panel {
   property bool jsonMissing: false
   property bool markdownChecked: false
   property bool markdownExists: false
-  property bool hasPendingMarkdown: false
-  property string pendingMarkdown: ""
+  property bool jsonSaveInFlight: false
+  property bool markdownSaveInFlight: false
+  property bool hasActiveMarkdown: false
+  property string activeMarkdown: ""
+  property bool queuedSave: false
+  property string queuedJson: ""
+  property string queuedMarkdown: ""
   property string storeError: ""
   property bool applyingOwnWrite: false
   property bool editing: false
@@ -54,17 +59,40 @@ Panel {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
+  function clearSaveQueue() {
+    root.queuedSave = false
+    root.queuedJson = ""
+    root.queuedMarkdown = ""
+  }
+
+  function flushSaveQueue() {
+    // Serialize saves so each Markdown recovery write strictly follows
+    // the exact primary JSON write it belongs to, never a newer edit.
+    if (root.jsonSaveInFlight || root.markdownSaveInFlight) return
+    if (!root.queuedSave) return
+    if (!root.canEdit) {
+      root.clearSaveQueue()
+      return
+    }
+    var jsonText = root.queuedJson
+    var mdText = root.queuedMarkdown
+    root.clearSaveQueue()
+    root.storeError = ""
+    root.activeMarkdown = mdText
+    root.hasActiveMarkdown = true
+    root.jsonSaveInFlight = true
+    root.applyingOwnWrite = true
+    jsonFile.setText(jsonText)
+  }
+
   function persist() {
     if (!root.canEdit) return
-    root.storeError = ""
     var normalized = Harada.normalizeChart(root.chart)
     root.chart = normalized
-    // Write the primary JSON store first; update the Markdown recovery copy
-    // only inside jsonFile.onSaved after the JSON write succeeds.
-    root.pendingMarkdown = Harada.markdown(normalized, root.day)
-    root.hasPendingMarkdown = true
-    root.applyingOwnWrite = true
-    jsonFile.setText(Harada.serialize(normalized))
+    root.queuedJson = Harada.serialize(normalized)
+    root.queuedMarkdown = Harada.markdown(normalized, root.day)
+    root.queuedSave = true
+    root.flushSaveQueue()
   }
 
   function moveFocus(dx, dy) {
@@ -199,12 +227,15 @@ Panel {
       } else {
         // Keep saving paused so a malformed chart.json never overwrites
         // saved goals, history, or the chart.md recovery copy.
+        root.clearSaveQueue()
         root.storeError = "parse"
         root.storeReady = false
       }
     }
     onLoadFailed: function(error) {
+      if (root.jsonSaveInFlight || root.markdownSaveInFlight) return
       root.applyingOwnWrite = false
+      root.clearSaveQueue()
       if (error === FileViewError.FileNotFound) {
         // Before allowing edits on a missing chart.json, check whether the
         // Markdown recovery copy exists so we never silently overwrite it.
@@ -222,19 +253,26 @@ Panel {
     }
     onSaved: {
       root.jsonMissing = false
+      root.jsonSaveInFlight = false
       root.applyingOwnWrite = false
-      if (root.hasPendingMarkdown) {
-        var md = root.pendingMarkdown
-        root.pendingMarkdown = ""
-        root.hasPendingMarkdown = false
-        markdownFile.setText(md)
+      var shouldWriteMd = root.hasActiveMarkdown
+      var mdText = root.activeMarkdown
+      root.activeMarkdown = ""
+      root.hasActiveMarkdown = false
+      if (shouldWriteMd) {
+        root.markdownSaveInFlight = true
+        markdownFile.setText(mdText)
+      } else {
+        root.flushSaveQueue()
       }
     }
     onSaveFailed: {
+      root.jsonSaveInFlight = false
       root.applyingOwnWrite = false
-      root.pendingMarkdown = ""
-      root.hasPendingMarkdown = false
+      root.activeMarkdown = ""
+      root.hasActiveMarkdown = false
       root.storeError = "save"
+      root.flushSaveQueue()
     }
     onFileChanged: if (!root.applyingOwnWrite) reload()
   }
@@ -247,6 +285,7 @@ Panel {
     printErrors: false
     onLoaded: {
       if (root.jsonMissing && !root.markdownChecked) {
+        root.clearSaveQueue()
         root.markdownChecked = true
         root.markdownExists = true
         root.storeError = "recovery"
@@ -263,14 +302,21 @@ Panel {
           root.storeReady = true
         } else {
           // Cannot verify chart.md is absent; stay read-only to protect it.
+          root.clearSaveQueue()
           root.markdownExists = true
           root.storeError = "recovery"
           root.storeReady = false
         }
       }
     }
+    onSaved: {
+      root.markdownSaveInFlight = false
+      root.flushSaveQueue()
+    }
     onSaveFailed: {
+      root.markdownSaveInFlight = false
       root.storeError = "save"
+      root.flushSaveQueue()
     }
   }
 
