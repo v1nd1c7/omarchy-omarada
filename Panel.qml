@@ -30,9 +30,12 @@ Panel {
   property int focusRow: 4
   property int focusCol: 4
   property bool storeReady: false
+  property string storeError: ""
   property bool applyingOwnWrite: false
   property bool editing: false
   property string editDraft: ""
+
+  readonly property bool canEdit: root.storeReady && (root.storeError === "" || root.storeError === "save")
 
   readonly property int todayCount: Harada.checkedCount(chart, day)
   readonly property var cells: Harada.gridModel(chart, day)
@@ -47,7 +50,8 @@ Panel {
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   function persist() {
-    if (!root.storeReady) return
+    if (!root.storeReady || root.storeError === "read" || root.storeError === "parse") return
+    root.storeError = ""
     applyingOwnWrite = true
     var normalized = Harada.normalizeChart(root.chart)
     root.chart = normalized
@@ -82,6 +86,7 @@ Panel {
   }
 
   function beginEdit() {
+    if (!root.canEdit) return
     var info = root.focusInfo
     if (!info || info.kind === "empty") return
     root.editDraft = root.currentText()
@@ -99,6 +104,10 @@ Panel {
   }
 
   function commitEdit() {
+    if (!root.canEdit) {
+      root.cancelEdit()
+      return
+    }
     var info = root.focusInfo
     if (!info) {
       root.cancelEdit()
@@ -116,6 +125,7 @@ Panel {
   }
 
   function toggleFocusedCheck() {
+    if (!root.canEdit) return
     var info = root.focusInfo
     if (!info || info.kind !== "action") return
     root.chart = Harada.toggleCheck(root.chart, root.day, info.pillarId, info.actionIndex)
@@ -171,14 +181,34 @@ Panel {
         root.applyingOwnWrite = false
         return
       }
-      root.chart = Harada.parseStore(text())
-      root.storeReady = true
+      var parsed = Harada.parseStoreResult(text())
+      if (parsed.ok) {
+        root.chart = parsed.chart
+        root.storeError = ""
+        root.storeReady = true
+      } else {
+        // Keep saving paused so a malformed chart.json never overwrites
+        // saved goals, history, or the chart.md recovery copy.
+        root.storeError = "parse"
+        root.storeReady = false
+      }
     }
-    onLoadFailed: {
+    onLoadFailed: function(error) {
       root.applyingOwnWrite = false
-      root.chart = Harada.emptyChart()
-      root.storeReady = true
-      root.persist()
+      if (error === FileViewError.FileNotFound) {
+        // Start with an empty in-memory chart, but wait for an explicit edit
+        // before writing so a missing chart.json cannot overwrite chart.md.
+        root.chart = Harada.emptyChart()
+        root.storeError = ""
+        root.storeReady = true
+      } else {
+        root.storeError = "read"
+        root.storeReady = false
+      }
+    }
+    onSaveFailed: {
+      root.applyingOwnWrite = false
+      root.storeError = "save"
     }
     onFileChanged: if (!root.applyingOwnWrite) reload()
   }
@@ -296,10 +326,37 @@ Panel {
           }
         }
 
+        Rectangle {
+          id: errorBanner
+          visible: root.storeError !== ""
+          width: parent.width
+          implicitHeight: errorText.implicitHeight + Style.space(12)
+          radius: Style.cornerRadius * 0.7
+          color: Util.alpha("#FF6B6B", 0.14)
+          border.width: 1
+          border.color: Util.alpha("#FF6B6B", 0.45)
+
+          Text {
+            id: errorText
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: Style.space(10)
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            text: root.storeError === "parse"
+              ? strings.t("error.parse")
+              : (root.storeError === "save" ? strings.t("error.save") : strings.t("error.read"))
+            color: "#FF8A8A"
+            font.family: root.contentFontFamily
+            font.pixelSize: Style.font.caption
+          }
+        }
+
         Item {
           id: gridHost
           width: parent.width
-          readonly property real chrome: header.height + detailBar.implicitHeight + content.spacing * 2
+          readonly property real chrome: header.height + detailBar.implicitHeight + content.spacing * 2 + (errorBanner.visible ? errorBanner.implicitHeight + content.spacing : 0)
           height: Math.max(Style.space(520),
                            Math.round(panel.contentHeight - panel.verticalContentInset - chrome))
           readonly property real gap: Style.space(3)
@@ -370,8 +427,7 @@ Panel {
                 onClicked: {
                   root.focusCell(modelData.row, modelData.col)
                   if (modelData.kind === "action") {
-                    root.chart = Harada.toggleCheck(root.chart, root.day, modelData.pillarId, modelData.actionIndex)
-                    root.persist()
+                    root.toggleFocusedCheck()
                   } else if (modelData.kind !== "empty") {
                     root.beginEdit()
                   }

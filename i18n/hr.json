@@ -22,5 +22,8 @@
   "placeholder.action": "Dnevna akcija",
   "empty": "(prazno)",
   "save": "Spremi",
-  "cancel": "Odustani"
+  "cancel": "Odustani",
+  "error.read": "Čitanje chart.json nije uspjelo. Spremanje je pauzirano radi zaštite chart.json i chart.md.",
+  "error.parse": "chart.json je oštećen ili prazan. Spremanje je pauzirano radi zaštite ciljeva i chart.md.",
+  "error.save": "Spremanje izmjena u ~/.local/state/omarchy/omarada/ nije uspjelo."
 }

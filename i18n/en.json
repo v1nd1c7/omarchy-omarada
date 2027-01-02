@@ -22,5 +22,8 @@
   "placeholder.action": "Daily action",
   "empty": "(empty)",
   "save": "Save",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "error.read": "Could not read chart.json. Saving is paused to protect chart.json and chart.md.",
+  "error.parse": "chart.json is invalid or empty. Saving is paused to protect saved goals and chart.md.",
+  "error.save": "Could not save changes to ~/.local/state/omarchy/omarada/."
 }

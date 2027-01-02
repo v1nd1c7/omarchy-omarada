@@ -137,14 +137,35 @@ function normalizeChart(raw) {
   return chart
 }
 
-function parseStore(text) {
+function parseStoreResult(text) {
   var trimmed = trim(text)
-  if (!trimmed) return emptyChart()
-  try {
-    return normalizeChart(JSON.parse(trimmed))
-  } catch (e) {
-    return emptyChart()
+  if (!trimmed) {
+    return { ok: false, chart: null, error: "empty" }
   }
+  var parsed
+  try {
+    parsed = JSON.parse(trimmed)
+  } catch (e) {
+    return { ok: false, chart: null, error: "parse" }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, chart: null, error: "schema" }
+  }
+  if (parsed.mainGoal !== undefined && typeof parsed.mainGoal !== "string") {
+    return { ok: false, chart: null, error: "schema" }
+  }
+  if (parsed.pillars !== undefined && !Array.isArray(parsed.pillars)) {
+    return { ok: false, chart: null, error: "schema" }
+  }
+  if (parsed.checks !== undefined && (!parsed.checks || typeof parsed.checks !== "object" || Array.isArray(parsed.checks))) {
+    return { ok: false, chart: null, error: "schema" }
+  }
+  return { ok: true, chart: normalizeChart(parsed), error: "" }
+}
+
+function parseStore(text) {
+  var result = parseStoreResult(text)
+  return result.ok ? result.chart : null
 }
 
 function serialize(chart) {

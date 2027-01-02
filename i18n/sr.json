@@ -22,5 +22,8 @@
   "placeholder.action": "Dnevna akcija",
   "empty": "(prazno)",
   "save": "Sačuvaj",
-  "cancel": "Otkaži"
+  "cancel": "Otkaži",
+  "error.read": "Čitanje chart.json nije uspelo. Čuvanje je pauzirano da se zaštite chart.json i chart.md.",
+  "error.parse": "chart.json je oštećen ili prazan. Čuvanje je pauzirano da se zaštite ciljevi i chart.md.",
+  "error.save": "Čuvanje izmena u ~/.local/state/omarchy/omarada/ nije uspelo."
 }
