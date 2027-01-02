@@ -35,6 +35,9 @@ Panel {
   property bool markdownExists: false
   property bool jsonSaveInFlight: false
   property bool markdownSaveInFlight: false
+  property bool jsonLastWriteFailed: false
+  property bool markdownStateKnown: false
+  property bool markdownLastWriteFailed: false
   property bool hasActiveMarkdown: false
   property string activeMarkdown: ""
   property bool queuedSave: false
@@ -65,24 +68,52 @@ Panel {
     root.queuedMarkdown = ""
   }
 
+  function startMarkdownSave(mdText) {
+    // Quickshell's FileView.setText() returns without emitting saved/saveFailed
+    // when the text matches its cached state. Treat an unchanged recovery copy
+    // as already complete (unless the last write of that exact content failed)
+    // so markdownSaveInFlight never gets stuck.
+    if (root.markdownStateKnown && markdownFile.text() === mdText) {
+      if (root.markdownLastWriteFailed) root.storeError = "save"
+      return false
+    }
+    root.markdownSaveInFlight = true
+    markdownFile.setText(mdText)
+    return root.markdownSaveInFlight
+  }
+
   function flushSaveQueue() {
     // Serialize saves so each Markdown recovery write strictly follows
     // the exact primary JSON write it belongs to, never a newer edit.
-    if (root.jsonSaveInFlight || root.markdownSaveInFlight) return
-    if (!root.queuedSave) return
-    if (!root.canEdit) {
+    while (!root.jsonSaveInFlight && !root.markdownSaveInFlight && root.queuedSave) {
+      if (!root.canEdit) {
+        root.clearSaveQueue()
+        return
+      }
+      var jsonText = root.queuedJson
+      var mdText = root.queuedMarkdown
       root.clearSaveQueue()
+      if (jsonFile.text() === jsonText) {
+        // Quickshell's FileView.setText() returns without emitting saved/saveFailed
+        // when the text matches its cached state. Treat unchanged JSON as already
+        // saved unless the previous write of that exact content failed.
+        if (root.jsonLastWriteFailed) {
+          root.storeError = "save"
+          continue
+        }
+        root.storeError = ""
+        root.jsonMissing = false
+        if (root.startMarkdownSave(mdText)) return
+        continue
+      }
+      root.storeError = ""
+      root.activeMarkdown = mdText
+      root.hasActiveMarkdown = true
+      root.jsonSaveInFlight = true
+      root.applyingOwnWrite = true
+      jsonFile.setText(jsonText)
       return
     }
-    var jsonText = root.queuedJson
-    var mdText = root.queuedMarkdown
-    root.clearSaveQueue()
-    root.storeError = ""
-    root.activeMarkdown = mdText
-    root.hasActiveMarkdown = true
-    root.jsonSaveInFlight = true
-    root.applyingOwnWrite = true
-    jsonFile.setText(jsonText)
   }
 
   function persist() {
@@ -218,6 +249,7 @@ Panel {
         return
       }
       root.jsonMissing = false
+      root.jsonLastWriteFailed = false
       root.markdownChecked = true
       var parsed = Harada.parseStoreResult(text())
       if (parsed.ok) {
@@ -235,6 +267,7 @@ Panel {
     onLoadFailed: function(error) {
       if (root.jsonSaveInFlight || root.markdownSaveInFlight) return
       root.applyingOwnWrite = false
+      root.jsonLastWriteFailed = false
       root.clearSaveQueue()
       if (error === FileViewError.FileNotFound) {
         // Before allowing edits on a missing chart.json, check whether the
@@ -255,20 +288,20 @@ Panel {
       root.jsonMissing = false
       root.jsonSaveInFlight = false
       root.applyingOwnWrite = false
+      root.jsonLastWriteFailed = false
       var shouldWriteMd = root.hasActiveMarkdown
       var mdText = root.activeMarkdown
       root.activeMarkdown = ""
       root.hasActiveMarkdown = false
       if (shouldWriteMd) {
-        root.markdownSaveInFlight = true
-        markdownFile.setText(mdText)
-      } else {
-        root.flushSaveQueue()
+        if (root.startMarkdownSave(mdText)) return
       }
+      root.flushSaveQueue()
     }
     onSaveFailed: {
       root.jsonSaveInFlight = false
       root.applyingOwnWrite = false
+      root.jsonLastWriteFailed = true
       root.activeMarkdown = ""
       root.hasActiveMarkdown = false
       root.storeError = "save"
@@ -284,6 +317,8 @@ Panel {
     atomicWrites: true
     printErrors: false
     onLoaded: {
+      root.markdownStateKnown = true
+      root.markdownLastWriteFailed = false
       if (root.jsonMissing && !root.markdownChecked) {
         root.clearSaveQueue()
         root.markdownChecked = true
@@ -293,6 +328,10 @@ Panel {
       }
     }
     onLoadFailed: function(error) {
+      if (error === FileViewError.FileNotFound) {
+        root.markdownStateKnown = true
+        root.markdownLastWriteFailed = false
+      }
       if (root.jsonMissing && !root.markdownChecked) {
         root.markdownChecked = true
         if (error === FileViewError.FileNotFound) {
@@ -310,10 +349,14 @@ Panel {
       }
     }
     onSaved: {
+      root.markdownStateKnown = true
+      root.markdownLastWriteFailed = false
       root.markdownSaveInFlight = false
       root.flushSaveQueue()
     }
     onSaveFailed: {
+      root.markdownStateKnown = true
+      root.markdownLastWriteFailed = true
       root.markdownSaveInFlight = false
       root.storeError = "save"
       root.flushSaveQueue()
